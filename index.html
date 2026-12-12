@@ -475,8 +475,9 @@ function card(t,r,top){
     if(t.qualita&&t.qualita.length) nota+=`<div class="note"><b>Qualità a catalogo:</b> ${t.qualita.join(' · ')}</div>`;
     if(!c) nota+=`<div class="note">Walter non riporta i dati di taglio nel catalogo PDF: li dà il sistema online Walter GPS${t.woc?`, a cui arrivi dalla <a class="pl" href="${t.woc}" target="_blank" rel="noopener">scheda online ${t.woc.split('/').pop()} ↗</a>`:' (walter-tools.com)'}.</div>`;
   }
-  const P0=t.pagloc||t.pag;
-  const pg=[`<a class="pl" href="${plink(t.file,P0)}" target="_blank" rel="noopener">pag. PDF ${P0} ↗</a><button class="cp" data-l="${plink(t.file,P0)}" title="Copia il collegamento alla pagina">copia link</button>`]; if(t.pagloc) pg.push(`(pag. ${t.pag} del catalogo intero)`); if(t.codpag) pg.push(`(catalogo ${t.codpag})`); if(c&&c.pag&&c.pag!==P0) pg.push(`· <a class="pl" href="${plink(t.file,c.pag)}" target="_blank" rel="noopener">dati di taglio pag. ${c.pag} ↗</a>`);
+  let P0=t.pagloc||t.pag, pguide=null;
+  if(t.tcodes&&t.tcodes.length){ const cnt={}; for(const x of t.tcodes) cnt[x[1]]=(cnt[x[1]]||0)+1; const pm=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a-b)[0]; if(pm&&pm!==P0){ pguide=P0; P0=pm } }
+  const pg=[`<a class="pl" href="${plink(t.file,P0)}" target="_blank" rel="noopener">pag. PDF ${P0} ↗</a><button class="cp" data-l="${plink(t.file,P0)}" title="Copia il collegamento alla pagina">copia link</button>`]; if(t.pagloc) pg.push(`(pag. ${t.pag} del catalogo intero)`); if(pguide) pg.push(`· <a class="pl" href="${plink(t.file,pguide)}" target="_blank" rel="noopener">guida rompitrucioli pag. ${pguide} ↗</a>`); if(t.codpag) pg.push(`(catalogo ${t.codpag})`); if(c&&c.pag&&c.pag!==P0) pg.push(`· <a class="pl" href="${plink(t.file,c.pag)}" target="_blank" rel="noopener">dati di taglio pag. ${c.pag} ↗</a>`);
   return `<article class="card${top?' top':''}">
     <div class="tipo">${t.tipo}</div>
     <h3>${t.famiglia}</h3>
