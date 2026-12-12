@@ -454,6 +454,17 @@ function card(t,r,top){
   const CT=$('ctype').value, CV=parseFloat($('cval').value);
   if(t.tipo==='Inserto tornitura' && CT==='re' && CV) nota+=`<div class="note"><b>Raggio richiesto R${fmt(CV,1)}:</b> nel codice ISO dell'inserto diventa …${reCode(CV)} (es. CNMG 1204${reCode(CV)}); verifica che la misura esista nella tabella inserti.</div>`;
   let artsH='';
+  if(t.tcodes&&t.tcodes.length&&!(r.arts&&r.arts.length)){
+    const ICT={C:{'06':6.35,'09':9.525,'12':12.7,'16':15.875,'19':19.05,'25':25.4},D:{'07':6.35,'11':9.525,'15':12.7,'19':15.875},W:{'04':6.35,'05':7.94,'06':9.525,'08':12.7},T:{'06':3.97,'09':5.56,'11':6.35,'16':9.525,'22':12.7,'27':15.875},V:{'11':6.35,'13':7.94,'16':9.525,'22':12.7},S:{'09':9.525,'12':12.7,'15':15.875,'19':19.05,'25':25.4}};
+    const SK={'01':1.59,'02':2.38,'T1':1.98,'03':3.18,'T3':3.97,'04':4.76,'05':5.56,'06':6.35,'07':7.94,'09':9.52};
+    const dec=c=>{ const m=String(c).replace(/\s/g,'').match(/^([CDSTVWRK])[A-Z]{3}(\d{2})(T\d|\d{2})(\d{2})/); if(!m) return {}; return {ic:(ICT[m[1]]||{})[m[2]],s:SK[m[3]],re:+m[4]/10} };
+    let L=t.tcodes.map(x=>({c:x[0],p:x[1],...dec(x[0])}));
+    let fnote='';
+    if(CT==='re'&&CV){ const L2=L.filter(x=>x.re!=null&&Math.abs(x.re-CV)<0.01); if(L2.length){ L=L2; fnote=` con RE ${fmt(CV,1)}` } else fnote=` (nessuno con RE ${fmt(CV,1)}: li mostro tutti)` }
+    const row=x=>`<tr><td>${x.c} ${webA(t.brand,x.c,'↗')}</td><td>${x.ic?fmt(x.ic,2):'–'}</td><td>${x.s?fmt(x.s,2):'–'}</td><td>${x.re!=null?fmt(x.re,1):'–'}</td><td><a class="pl" href="${plink(t.file,x.p)}" target="_blank" rel="noopener">${x.p}</a></td></tr>`;
+    const id='tc'+Math.random().toString(36).slice(2,8);
+    artsH=`<div class="artwrap"><div class="note"><b>Codici a catalogo</b>${fnote} (${L.length}):</div><table class="arts"><thead><tr><th>Codice</th><th title="Cerchio inscritto">IC</th><th title="Spessore">s</th><th title="Raggio di punta">RE</th><th>Pag.</th></tr></thead><tbody>${L.slice(0,8).map(row).join('')}</tbody><tbody id="${id}" hidden>${L.slice(8).map(row).join('')}</tbody></table>${L.length>8?`<button type="button" class="cp vmore" data-x="${id}" data-n="${L.length-8}">Vedi altri +${L.length-8} voci…</button>`:''}</div>`;
+  }
   if(r.arts&&r.arts.length){
     const rows=r.arts.slice(0,8).map(a=>`<tr><td>${a[5]} ${webA(t.brand,a[5],'↗')}</td><td>${fmt(a[0],2)}</td><td>${a[8]!=null?a[8]:'–'}</td><td>${a[1]!=null?fmt(a[1],1):'–'}</td><td>${a[2]!=null?'<b>'+fmt(a[2],1)+'</b>':'–'}</td>${isDrillT(t)?`<td>${a[9]!=null?fmt(a[9],1):'–'}</td>`:''}<td>${a[3]!=null?fmt(a[3],2):(t.forma==='sferica'&&a[0]?fmt(a[0]/2,2):'–')}</td><td>${a[4]!=null?fmt(a[4],2):'–'}</td><td class="oal">${a[7]!=null?fmt(a[7],0):'–'}</td><td><a class="pl" href="${plink(t.file,a[6])}" target="_blank" rel="noopener">${a[6]}</a></td></tr>`).join('');
     artsH=`<div class="artwrap"><table class="arts"><thead><tr><th>Codice</th><th>Ø DC</th><th title="Numero di taglienti">Z</th><th title="Lunghezza tagliente">APMX</th><th title="Lunghezza utile = scarico (LU/LN/LH, ZCC M, YG1 L3). Se manca, la lunghezza utile è l'APMX">LU scarico</th>${isDrillT(t)?'<th title="Profondità di foratura utile divisa per il Ø (dal codice)">×D</th>':''}<th>RE</th><th>CHW</th><th class="oal" title="Lunghezza totale: solo informativa, non usata nel filtro">L tot</th><th>Pag.</th></tr></thead><tbody>${rows}</tbody></table>${r.arts.length>8?`<div class="note">…e altri ${r.arts.length-8} codici a catalogo.</div>`:''}</div>`;
@@ -779,7 +790,7 @@ function init(){
   $('codeclr').onclick=()=>{$('codeq').value='';codeSearch()};
   render();
 }
-(window.DBINLINE?Promise.resolve(window.DBINLINE):fetch('data.json?v=25',{cache:'no-store'}).then(r=>{if(!r.ok) throw new Error(r.status);return r.json()})).then(d=>{DB=d; if(!d.tools.some(t=>t.zs)){ const w=document.createElement('div'); w.className='why w'; w.style.margin='8px 20px'; w.textContent='! Il browser ha caricato una copia vecchia dei dati: ricarica la pagina (Ctrl+F5) per avere il filtro sul numero di taglienti.'; document.body.prepend(w) } init()})
+(window.DBINLINE?Promise.resolve(window.DBINLINE):fetch('data.json?v=26',{cache:'no-store'}).then(r=>{if(!r.ok) throw new Error(r.status);return r.json()})).then(d=>{DB=d; if(!d.tools.some(t=>t.zs)){ const w=document.createElement('div'); w.className='why w'; w.style.margin='8px 20px'; w.textContent='! Il browser ha caricato una copia vecchia dei dati: ricarica la pagina (Ctrl+F5) per avere il filtro sul numero di taglienti.'; document.body.prepend(w) } init()})
  .catch(e=>{$('out').innerHTML='<div class="empty">Non riesco a caricare il database utensili (data.json). Ricarica la pagina.</div>'});
 </script>
 
