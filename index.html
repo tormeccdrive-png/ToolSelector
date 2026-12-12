@@ -255,7 +255,9 @@ button.cp[data-l^="file:"]{display:none}
   <input id="codeq" type="search" autocomplete="off" spellcheck="false" placeholder="Scrivi un codice, anche parziale, con l'eventuale qualità: es. LNMU06X5ZER-ML AH8015 · CNMG 12 04 08-PM · 5096704105">
   <button id="codeclr" class="cp" type="button">Pulisci</button>
   <button id="photobtn" class="photo" type="button" title="Fotografa l'etichetta, la marcatura o l'inserto"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg> Foto</button>
-  <input id="photoin" type="file" accept="image/*" hidden>
+  <input id="photoin" type="file" accept="image/*" capture="environment" hidden>
+  <button id="galbtn" class="cp" type="button" title="Scegli una foto già fatta">Galleria</button>
+  <input id="galin" type="file" accept="image/*" hidden>
   <span class="note" id="photonote">lettura codice da foto</span>
 </section>
 <div id="photoout" hidden></div>
@@ -808,6 +810,7 @@ const pb=$p('photobtn'), pin=$p('photoin'), pout=$p('photoout');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 pb.addEventListener('click',()=>pin.click());
 pin.addEventListener('change',()=>{ const f=pin.files&&pin.files[0]; pin.value=''; if(f) analyze(f) });
+const gin=$p('galin'); $p('galbtn').addEventListener('click',()=>gin.click()); gin.addEventListener('change',()=>{ const f=gin.files&&gin.files[0]; gin.value=''; if(f) analyze(f) });
 async function shrink(file,max){
   const url=URL.createObjectURL(file); const img=new Image();
   await new Promise((ok,ko)=>{img.onload=ok; img.onerror=ko; img.src=url});
