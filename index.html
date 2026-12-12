@@ -533,6 +533,12 @@ function loadCodes(){
   });
   return codesP;
 }
+let SDENS=null;
+function serKey(c){ const m=String(c).toUpperCase().replace(/\s/g,'').match(/^([A-Z]{4})\d[\dT]\d{4}[A-Z]{0,2}(?:-([A-Z][A-Z0-9]*))?/); return m?m[1]+'-'+(m[2]||''):null }
+function bestPage(code,l){ // pagina della tabella: quella con più codici della stessa serie (non la guida o le novità)
+  if(l.pages.length<2) return l.pages[0]; const k=serKey(code); if(!k) return l.pages[0];
+  if(!SDENS){ SDENS=new Map(); for(const e of CKEYS){ const kk=serKey(e[1]); if(!kk) continue; for(const x of e[2].split(';')){ const [f,ps]=x.split(':'); for(const pp of ps.split(',')){ const key=f+':'+pp+':'+kk; SDENS.set(key,(SDENS.get(key)||0)+1) } } } }
+  const fi=CODES.files.findIndex(F=>F[0]===l.file); let bp=l.pages[0], bv=-1; for(const pp of l.pages){ const v=SDENS.get(fi+':'+pp+':'+k)||0; if(v>bv||(v===bv&&pp>bp)){bv=v;bp=pp} } return bp }
 function cpages(spec){ return spec.split(';').map(x=>{const [f,ps]=x.split(':'); const F=CODES.files[+f]; return {file:F[0],brand:F[1],pages:ps.split(',').map(Number)}}) }
 function famFor(file,page,code){
   // famiglia solo se il suo nome cita la sigla del codice (es. LNMU) e, se c'è, lo stesso rompitruciolo
@@ -738,7 +744,7 @@ function codeSearch(){
         fam=fams2[0]||null }
       const links=locs.map(l=>`<span class="bchip">${l.brand}</span> ${l.file} · `+(l.brand==='SANDVIK'?`<a class="pl" href="${sdvURL(e[1])}" target="_blank" rel="noopener">dati di taglio sul sito Sandvik ↗</a> · `:'')+l.pages.map(p=>`<a class="pl" href="${plink(l.file,p)}" target="_blank" rel="noopener">pag. ${p} ↗</a>${gset.has(l.file+'#'+p)?' <b title="La qualità compare nella stessa pagina">✓ '+grade.toUpperCase()+'</b>':''}`).join(' · ')).join('<br>');
       const dims=am?`Ø ${fmt(am[1][0],2)}${am[1][1]!=null?' · APMX '+fmt(am[1][1],1):''}${am[1][2]!=null?' · LU scarico '+fmt(am[1][2],1):''}${am[1][3]!=null?' · RE '+fmt(am[1][3],2):''}${am[1][4]!=null?' · CHW '+fmt(am[1][4],2):''}${am[1][7]!=null?' · L tot '+fmt(am[1][7],0):''}`:'';
-      return `<tr><td class="c">${locs.length&&locs[0].pages.length?`<a class="pl" href="${plink(locs[0].file,locs[0].pages[0])}" target="_blank" rel="noopener" title="Apri la pagina del PDF">${e[1]}</a>`:e[1]}</td><td>${links}${dims?'<br>'+dims:''}</td><td>${fams2.length>1?fams2.map(f=>`<span class="bchip">${f.brand}</span> ${f.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(f)}" data-art="" data-code="${e[1]}">scheda</button>`).join('<br>'):fam?`${am?'':'<span class="note">probabile: </span>'}${fam.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(fam)}" data-art="${am?e[0]:''}" data-code="${e[1]}">scheda</button>`:'<span class="note">–</span>'}</td></tr>`;
+      return `<tr><td class="c">${locs.length&&locs[0].pages.length?`<a class="pl" href="${plink(locs[0].file,bestPage(e[1],locs[0]))}" target="_blank" rel="noopener" title="Apri la pagina del PDF">${e[1]}</a>`:e[1]}</td><td>${links}${dims?'<br>'+dims:''}</td><td>${fams2.length>1?fams2.map(f=>`<span class="bchip">${f.brand}</span> ${f.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(f)}" data-art="" data-code="${e[1]}">scheda</button>`).join('<br>'):fam?`${am?'':'<span class="note">probabile: </span>'}${fam.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(fam)}" data-art="${am?e[0]:''}" data-code="${e[1]}">scheda</button>`:'<span class="note">–</span>'}</td></tr>`;
     }).join('');
     let gnote='';
     if(grade){ gnote = gp ? (gset.size&&res.some(e=>cpages(e[2]).some(l=>l.pages.some(p=>gset.has(l.file+'#'+p))))?`<div class="note">Qualità <b>${grade.toUpperCase()}</b>: compare nella stessa pagina del codice (✓). Controlla sul PDF che sia segnata come disponibile per quella geometria.</div>`:`<div class="why w">! Qualità ${grade.toUpperCase()} non trovata nella stessa pagina del codice: verifica la disponibilità sul catalogo.</div>`) : `<div class="why w">! Qualità “${grade}” non trovata nell\x27indice dei cataloghi: verifica la disponibilità sul PDF.</div>` }
@@ -785,7 +791,7 @@ function init(){
   $('codeclr').onclick=()=>{$('codeq').value='';codeSearch()};
   render();
 }
-(window.DBINLINE?Promise.resolve(window.DBINLINE):fetch('data.json?v=26',{cache:'no-store'}).then(r=>{if(!r.ok) throw new Error(r.status);return r.json()})).then(d=>{DB=d; if(!d.tools.some(t=>t.zs)){ const w=document.createElement('div'); w.className='why w'; w.style.margin='8px 20px'; w.textContent='! Il browser ha caricato una copia vecchia dei dati: ricarica la pagina (Ctrl+F5) per avere il filtro sul numero di taglienti.'; document.body.prepend(w) } init()})
+(window.DBINLINE?Promise.resolve(window.DBINLINE):fetch('data.json?v=27',{cache:'no-store'}).then(r=>{if(!r.ok) throw new Error(r.status);return r.json()})).then(d=>{DB=d; if(!d.tools.some(t=>t.zs)){ const w=document.createElement('div'); w.className='why w'; w.style.margin='8px 20px'; w.textContent='! Il browser ha caricato una copia vecchia dei dati: ricarica la pagina (Ctrl+F5) per avere il filtro sul numero di taglienti.'; document.body.prepend(w) } init()})
  .catch(e=>{$('out').innerHTML='<div class="empty">Non riesco a caricare il database utensili (data.json). Ricarica la pagina.</div>'});
 </script>
 
