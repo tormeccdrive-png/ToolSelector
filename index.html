@@ -724,9 +724,14 @@ function codeSearch(){
     const rows=res.slice(0,25).map((e,i)=>{
       const locs=cpages(e[2]).filter(l=>brandOn(l.brand)); const am=ARTMAP.get(e[0]);
       let fam=am?am[0]:null; if(!fam && !insKey(e[1])) for(const l of locs){ for(const p of l.pages){ fam=famFor(l.file,p,e[1]); if(fam) break } if(fam) break }
+      let fams2=[];
+      if(!fam){ const mt=String(e[1]).toUpperCase().match(/^([CDSTVWRK])([A-Z])[A-Z]{2}\s?\d{4,6}[A-Z]?\s?-?([A-Z]{1,4}\d?)\b/); // inserto di tornitura ISO con rompitruciolo
+        if(mt) for(const l of locs){ const cand=DB.tools.filter(t=>t.brand===l.brand&&t.cl==='ins_torn'&&new RegExp('-'+mt[3]+'(\\s|$)').test(t.famiglia));
+          const f=cand.find(t=>new RegExp('(^|[ /])'+mt[1]+mt[2]).test(t.famiglia))||cand[0]; if(f&&!fams2.includes(f)) fams2.push(f) }
+        fam=fams2[0]||null }
       const links=locs.map(l=>`<span class="bchip">${l.brand}</span> ${l.file} · ${webA(l.brand,e[1])} · `+(l.brand==='SANDVIK'?`<a class="pl" href="${sdvURL(e[1])}" target="_blank" rel="noopener">dati di taglio sul sito Sandvik ↗</a> · `:'')+l.pages.map(p=>`<a class="pl" href="${plink(l.file,p)}" target="_blank" rel="noopener">pag. ${p} ↗</a>${gset.has(l.file+'#'+p)?' <b title="La qualità compare nella stessa pagina">✓ '+grade.toUpperCase()+'</b>':''}`).join(' · ')).join('<br>');
       const dims=am?`Ø ${fmt(am[1][0],2)}${am[1][1]!=null?' · APMX '+fmt(am[1][1],1):''}${am[1][2]!=null?' · LU scarico '+fmt(am[1][2],1):''}${am[1][3]!=null?' · RE '+fmt(am[1][3],2):''}${am[1][4]!=null?' · CHW '+fmt(am[1][4],2):''}${am[1][7]!=null?' · L tot '+fmt(am[1][7],0):''}`:'';
-      return `<tr><td class="c">${e[1]}</td><td>${links}${dims?'<br>'+dims:''}</td><td>${fam?`${am?'':'<span class="note">probabile: </span>'}${fam.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(fam)}" data-art="${am?e[0]:''}" data-code="${e[1]}">scheda</button>`:'<span class="note">–</span>'}</td></tr>`;
+      return `<tr><td class="c">${e[1]}</td><td>${links}${dims?'<br>'+dims:''}</td><td>${fams2.length>1?fams2.map(f=>`<span class="bchip">${f.brand}</span> ${f.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(f)}" data-art="" data-code="${e[1]}">scheda</button>`).join('<br>'):fam?`${am?'':'<span class="note">probabile: </span>'}${fam.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(fam)}" data-art="${am?e[0]:''}" data-code="${e[1]}">scheda</button>`:'<span class="note">–</span>'}</td></tr>`;
     }).join('');
     let gnote='';
     if(grade){ gnote = gp ? (gset.size&&res.some(e=>cpages(e[2]).some(l=>l.pages.some(p=>gset.has(l.file+'#'+p))))?`<div class="note">Qualità <b>${grade.toUpperCase()}</b>: compare nella stessa pagina del codice (✓). Controlla sul PDF che sia segnata come disponibile per quella geometria.</div>`:`<div class="why w">! Qualità ${grade.toUpperCase()} non trovata nella stessa pagina del codice: verifica la disponibilità sul catalogo.</div>`) : `<div class="why w">! Qualità “${grade}” non trovata nell\x27indice dei cataloghi: verifica la disponibilità sul PDF.</div>` }
@@ -773,7 +778,7 @@ function init(){
   $('codeclr').onclick=()=>{$('codeq').value='';codeSearch()};
   render();
 }
-(window.DBINLINE?Promise.resolve(window.DBINLINE):fetch('data.json?v=23',{cache:'no-store'}).then(r=>{if(!r.ok) throw new Error(r.status);return r.json()})).then(d=>{DB=d; if(!d.tools.some(t=>t.zs)){ const w=document.createElement('div'); w.className='why w'; w.style.margin='8px 20px'; w.textContent='! Il browser ha caricato una copia vecchia dei dati: ricarica la pagina (Ctrl+F5) per avere il filtro sul numero di taglienti.'; document.body.prepend(w) } init()})
+(window.DBINLINE?Promise.resolve(window.DBINLINE):fetch('data.json?v=24',{cache:'no-store'}).then(r=>{if(!r.ok) throw new Error(r.status);return r.json()})).then(d=>{DB=d; if(!d.tools.some(t=>t.zs)){ const w=document.createElement('div'); w.className='why w'; w.style.margin='8px 20px'; w.textContent='! Il browser ha caricato una copia vecchia dei dati: ricarica la pagina (Ctrl+F5) per avere il filtro sul numero di taglienti.'; document.body.prepend(w) } init()})
  .catch(e=>{$('out').innerHTML='<div class="empty">Non riesco a caricare il database utensili (data.json). Ricarica la pagina.</div>'});
 </script>
 
