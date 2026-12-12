@@ -461,12 +461,12 @@ function card(t,r,top){
     let L=t.tcodes.map(x=>({c:x[0],p:x[1],...dec(x[0])}));
     let fnote='';
     if(CT==='re'&&CV){ const L2=L.filter(x=>x.re!=null&&Math.abs(x.re-CV)<0.01); if(L2.length){ L=L2; fnote=` con RE ${fmt(CV,1)}` } else fnote=` (nessuno con RE ${fmt(CV,1)}: li mostro tutti)` }
-    const row=x=>`<tr><td>${x.c} ${webA(t.brand,x.c,'↗')}</td><td>${x.ic?fmt(x.ic,2):'–'}</td><td>${x.s?fmt(x.s,2):'–'}</td><td>${x.re!=null?fmt(x.re,1):'–'}</td><td><a class="pl" href="${plink(t.file,x.p)}" target="_blank" rel="noopener">${x.p}</a></td></tr>`;
+    const row=x=>`<tr><td><a class="pl" href="${plink(t.file,x.p)}" target="_blank" rel="noopener" title="Apri la pagina del PDF">${x.c}</a></td><td>${x.ic?fmt(x.ic,2):'–'}</td><td>${x.s?fmt(x.s,2):'–'}</td><td>${x.re!=null?fmt(x.re,1):'–'}</td><td><a class="pl" href="${plink(t.file,x.p)}" target="_blank" rel="noopener">${x.p}</a></td></tr>`;
     const id='tc'+Math.random().toString(36).slice(2,8);
     artsH=`<div class="artwrap"><div class="note"><b>Codici a catalogo</b>${fnote} (${L.length}):</div><table class="arts"><thead><tr><th>Codice</th><th title="Cerchio inscritto">IC</th><th title="Spessore">s</th><th title="Raggio di punta">RE</th><th>Pag.</th></tr></thead><tbody>${L.slice(0,8).map(row).join('')}</tbody><tbody id="${id}" hidden>${L.slice(8).map(row).join('')}</tbody></table>${L.length>8?`<button type="button" class="cp vmore" data-x="${id}" data-n="${L.length-8}">Vedi altri +${L.length-8} voci…</button>`:''}</div>`;
   }
   if(r.arts&&r.arts.length){
-    const rows=r.arts.slice(0,8).map(a=>`<tr><td>${a[5]} ${webA(t.brand,a[5],'↗')}</td><td>${fmt(a[0],2)}</td><td>${a[8]!=null?a[8]:'–'}</td><td>${a[1]!=null?fmt(a[1],1):'–'}</td><td>${a[2]!=null?'<b>'+fmt(a[2],1)+'</b>':'–'}</td>${isDrillT(t)?`<td>${a[9]!=null?fmt(a[9],1):'–'}</td>`:''}<td>${a[3]!=null?fmt(a[3],2):(t.forma==='sferica'&&a[0]?fmt(a[0]/2,2):'–')}</td><td>${a[4]!=null?fmt(a[4],2):'–'}</td><td class="oal">${a[7]!=null?fmt(a[7],0):'–'}</td><td><a class="pl" href="${plink(t.file,a[6])}" target="_blank" rel="noopener">${a[6]}</a></td></tr>`).join('');
+    const rows=r.arts.slice(0,8).map(a=>`<tr><td>${a[6]?`<a class="pl" href="${plink(t.file,a[6])}" target="_blank" rel="noopener" title="Apri la pagina del PDF">${a[5]}</a>`:a[5]}</td><td>${fmt(a[0],2)}</td><td>${a[8]!=null?a[8]:'–'}</td><td>${a[1]!=null?fmt(a[1],1):'–'}</td><td>${a[2]!=null?'<b>'+fmt(a[2],1)+'</b>':'–'}</td>${isDrillT(t)?`<td>${a[9]!=null?fmt(a[9],1):'–'}</td>`:''}<td>${a[3]!=null?fmt(a[3],2):(t.forma==='sferica'&&a[0]?fmt(a[0]/2,2):'–')}</td><td>${a[4]!=null?fmt(a[4],2):'–'}</td><td class="oal">${a[7]!=null?fmt(a[7],0):'–'}</td><td><a class="pl" href="${plink(t.file,a[6])}" target="_blank" rel="noopener">${a[6]}</a></td></tr>`).join('');
     artsH=`<div class="artwrap"><table class="arts"><thead><tr><th>Codice</th><th>Ø DC</th><th title="Numero di taglienti">Z</th><th title="Lunghezza tagliente">APMX</th><th title="Lunghezza utile = scarico (LU/LN/LH, ZCC M, YG1 L3). Se manca, la lunghezza utile è l'APMX">LU scarico</th>${isDrillT(t)?'<th title="Profondità di foratura utile divisa per il Ø (dal codice)">×D</th>':''}<th>RE</th><th>CHW</th><th class="oal" title="Lunghezza totale: solo informativa, non usata nel filtro">L tot</th><th>Pag.</th></tr></thead><tbody>${rows}</tbody></table>${r.arts.length>8?`<div class="note">…e altri ${r.arts.length-8} codici a catalogo.</div>`:''}</div>`;
   }
   if(t.brand==='SANDVIK'){ const rc=r.repCode||(t.arts&&t.arts[0]&&String(t.arts[0][5]))||null;
@@ -476,7 +476,7 @@ function card(t,r,top){
     if(!c) nota+=`<div class="note">Walter non riporta i dati di taglio nel catalogo PDF: li dà il sistema online Walter GPS${t.woc?`, a cui arrivi dalla <a class="pl" href="${t.woc}" target="_blank" rel="noopener">scheda online ${t.woc.split('/').pop()} ↗</a>`:' (walter-tools.com)'}.</div>`;
   }
   const P0=t.pagloc||t.pag;
-  const pg=[`<a class="pl" href="${plink(t.file,P0)}" target="_blank" rel="noopener">pag. PDF ${P0} ↗</a><button class="cp" data-l="${plink(t.file,P0)}" title="Copia il collegamento alla pagina">copia link</button>`,webA(t.brand,t.famiglia)]; if(t.pagloc) pg.push(`(pag. ${t.pag} del catalogo intero)`); if(t.codpag) pg.push(`(catalogo ${t.codpag})`); if(c&&c.pag&&c.pag!==P0) pg.push(`· <a class="pl" href="${plink(t.file,c.pag)}" target="_blank" rel="noopener">dati di taglio pag. ${c.pag} ↗</a>`);
+  const pg=[`<a class="pl" href="${plink(t.file,P0)}" target="_blank" rel="noopener">pag. PDF ${P0} ↗</a><button class="cp" data-l="${plink(t.file,P0)}" title="Copia il collegamento alla pagina">copia link</button>`]; if(t.pagloc) pg.push(`(pag. ${t.pag} del catalogo intero)`); if(t.codpag) pg.push(`(catalogo ${t.codpag})`); if(c&&c.pag&&c.pag!==P0) pg.push(`· <a class="pl" href="${plink(t.file,c.pag)}" target="_blank" rel="noopener">dati di taglio pag. ${c.pag} ↗</a>`);
   return `<article class="card${top?' top':''}">
     <div class="tipo">${t.tipo}</div>
     <h3>${t.famiglia}</h3>
@@ -610,12 +610,6 @@ function sdvCode(code){
   return String(code).trim();
 }
 function sdvURL(code){ return 'https://www.sandvik.coromant.com/it-it/search?q='+encodeURIComponent(sdvCode(code)) }
-const WEBDOM={SECO:'secotools.com',CERATIZIT:'ceratizit.com',TUNGALOY:'tungaloy.com',WALTER:'walter-tools.com',SMOXH:'smoxhshop.com'};
-const WEBNAME={ZCC:'ZCC-CT',YG1:'YG-1',ACHTECK:'Achteck',KYOCERA:'Kyocera',OSG:'OSG'};
-function webURL(brand,code){ code=String(code).split(' / ')[0].split(' · ')[0].trim(); if(brand==='SANDVIK') return sdvURL(code);
-  const isCode=!/[a-zà-ù]{3,}/.test(code); const q=isCode?'"'+code+'"':code.replace(/[()]/g,' ').replace(/\s+/g,' ').trim();
-  const d=WEBDOM[brand]; return 'https://www.google.com/search?q='+encodeURIComponent(q+(d?' site:'+d:' '+(WEBNAME[brand]||brand)+(isCode?'':' utensili'))) }
-function webA(brand,code,txt){ return `<a class="pl web" href="${webURL(brand,code)}" target="_blank" rel="noopener" title="Scheda sul sito ${brand}">${txt||'sito '+(brand==='SANDVIK'?'Sandvik':brand.charAt(0)+brand.slice(1).toLowerCase())+' ↗'}</a>` }
 function brandOn(b){ const el=document.getElementById('b_'+b); return el? el.checked : true }
 let VSEQ=0;
 function brandCols(items,pref){ // items: [{brand,html}] già ordinati
@@ -741,9 +735,9 @@ function codeSearch(){
         if(mt) for(const l of locs){ const cand=DB.tools.filter(t=>t.brand===l.brand&&t.cl==='ins_torn'&&new RegExp('-'+mt[3]+'(\\s|$)').test(t.famiglia));
           const f=cand.find(t=>new RegExp('(^|[ /])'+mt[1]+mt[2]).test(t.famiglia))||cand[0]; if(f&&!fams2.includes(f)) fams2.push(f) }
         fam=fams2[0]||null }
-      const links=locs.map(l=>`<span class="bchip">${l.brand}</span> ${l.file} · ${webA(l.brand,e[1])} · `+(l.brand==='SANDVIK'?`<a class="pl" href="${sdvURL(e[1])}" target="_blank" rel="noopener">dati di taglio sul sito Sandvik ↗</a> · `:'')+l.pages.map(p=>`<a class="pl" href="${plink(l.file,p)}" target="_blank" rel="noopener">pag. ${p} ↗</a>${gset.has(l.file+'#'+p)?' <b title="La qualità compare nella stessa pagina">✓ '+grade.toUpperCase()+'</b>':''}`).join(' · ')).join('<br>');
+      const links=locs.map(l=>`<span class="bchip">${l.brand}</span> ${l.file} · `+(l.brand==='SANDVIK'?`<a class="pl" href="${sdvURL(e[1])}" target="_blank" rel="noopener">dati di taglio sul sito Sandvik ↗</a> · `:'')+l.pages.map(p=>`<a class="pl" href="${plink(l.file,p)}" target="_blank" rel="noopener">pag. ${p} ↗</a>${gset.has(l.file+'#'+p)?' <b title="La qualità compare nella stessa pagina">✓ '+grade.toUpperCase()+'</b>':''}`).join(' · ')).join('<br>');
       const dims=am?`Ø ${fmt(am[1][0],2)}${am[1][1]!=null?' · APMX '+fmt(am[1][1],1):''}${am[1][2]!=null?' · LU scarico '+fmt(am[1][2],1):''}${am[1][3]!=null?' · RE '+fmt(am[1][3],2):''}${am[1][4]!=null?' · CHW '+fmt(am[1][4],2):''}${am[1][7]!=null?' · L tot '+fmt(am[1][7],0):''}`:'';
-      return `<tr><td class="c">${e[1]}</td><td>${links}${dims?'<br>'+dims:''}</td><td>${fams2.length>1?fams2.map(f=>`<span class="bchip">${f.brand}</span> ${f.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(f)}" data-art="" data-code="${e[1]}">scheda</button>`).join('<br>'):fam?`${am?'':'<span class="note">probabile: </span>'}${fam.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(fam)}" data-art="${am?e[0]:''}" data-code="${e[1]}">scheda</button>`:'<span class="note">–</span>'}</td></tr>`;
+      return `<tr><td class="c">${locs.length&&locs[0].pages.length?`<a class="pl" href="${plink(locs[0].file,locs[0].pages[0])}" target="_blank" rel="noopener" title="Apri la pagina del PDF">${e[1]}</a>`:e[1]}</td><td>${links}${dims?'<br>'+dims:''}</td><td>${fams2.length>1?fams2.map(f=>`<span class="bchip">${f.brand}</span> ${f.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(f)}" data-art="" data-code="${e[1]}">scheda</button>`).join('<br>'):fam?`${am?'':'<span class="note">probabile: </span>'}${fam.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(fam)}" data-art="${am?e[0]:''}" data-code="${e[1]}">scheda</button>`:'<span class="note">–</span>'}</td></tr>`;
     }).join('');
     let gnote='';
     if(grade){ gnote = gp ? (gset.size&&res.some(e=>cpages(e[2]).some(l=>l.pages.some(p=>gset.has(l.file+'#'+p))))?`<div class="note">Qualità <b>${grade.toUpperCase()}</b>: compare nella stessa pagina del codice (✓). Controlla sul PDF che sia segnata come disponibile per quella geometria.</div>`:`<div class="why w">! Qualità ${grade.toUpperCase()} non trovata nella stessa pagina del codice: verifica la disponibilità sul catalogo.</div>`) : `<div class="why w">! Qualità “${grade}” non trovata nell\x27indice dei cataloghi: verifica la disponibilità sul PDF.</div>` }

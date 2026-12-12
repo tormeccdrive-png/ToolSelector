@@ -1,6 +1,6 @@
 /* Tool Selector TORMECC - funzionamento offline.
    Cambia VERSIONE ogni volta che aggiorni i file, così i telefoni scaricano la nuova versione. */
-const VERSIONE = 'toolsel-v11';
+const VERSIONE = 'toolsel-v12';
 const FILE = ['./', './index.html', './manifest.webmanifest', './data.json?v=26', './codes.json?v=8',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-180.png'];
 
