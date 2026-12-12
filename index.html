@@ -252,7 +252,7 @@ button.cp[data-l^="file:"]{display:none}
   <input id="codeq" type="search" autocomplete="off" spellcheck="false" placeholder="Scrivi un codice, anche parziale, con l'eventuale qualità: es. LNMU06X5ZER-ML AH8015 · CNMG 12 04 08-PM · 5096704105">
   <button id="codeclr" class="cp" type="button">Pulisci</button>
   <button id="photobtn" class="photo" type="button" title="Fotografa l'etichetta, la marcatura o l'inserto"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg> Foto</button>
-  <input id="photoin" type="file" accept="image/*" capture="environment" hidden>
+  <input id="photoin" type="file" accept="image/*" hidden>
   <span class="note" id="photonote">lettura codice da foto</span>
 </section>
 <div id="photoout" hidden></div>
@@ -824,12 +824,45 @@ function loadTess(){
   TP=new Promise((ok,ko)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload=()=>ok(window.Tesseract); s.onerror=()=>{TP=null;ko(new Error('libreria OCR non raggiungibile'))}; document.head.appendChild(s) });
   return TP;
 }
-async function ocr(c,prog){
+function prep(src,rot,inv){ // scala di grigi, contrasto automatico, ingrandimento, rotazione
+  const k=Math.min(2.2,Math.max(1,2400/Math.max(src.width,src.height)));
+  const w=Math.round(src.width*k), h=Math.round(src.height*k);
+  const c=document.createElement('canvas'); const sw=rot%180?h:w, sh=rot%180?w:h; c.width=sw; c.height=sh;
+  const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high';
+  x.translate(sw/2,sh/2); x.rotate(rot*Math.PI/180); x.drawImage(src,-w/2,-h/2,w,h);
+  const im=x.getImageData(0,0,sw,sh), d=im.data, hist=new Uint32Array(256);
+  for(let i=0;i<d.length;i+=4){ const g=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000|0; d[i]=g; hist[g]++ }
+  let tot=d.length/4, lo=0, hi=255, acc=0; for(;lo<255;lo++){acc+=hist[lo]; if(acc>tot*0.02) break} acc=0; for(;hi>0;hi--){acc+=hist[hi]; if(acc>tot*0.02) break}
+  const sc=255/Math.max(1,hi-lo);
+  for(let i=0;i<d.length;i+=4){ let g=Math.max(0,Math.min(255,(d[i]-lo)*sc)); if(inv) g=255-g; d[i]=d[i+1]=d[i+2]=g }
+  x.setTransform(1,0,0,1,0,0); x.putImageData(im,0,0); return c;
+}
+let TW=null;
+async function ocrWorker(prog){
+  if(TW) return TW;
   const T=await loadTess();
-  const w=await T.createWorker('eng',1,{logger:m=>{ if(m&&m.status&&prog) prog(m.status,m.progress||0) }});
-  await w.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-./ '});
-  const r=await w.recognize(c); await w.terminate();
+  TW=await T.createWorker('eng',1,{logger:m=>{ if(m&&m.status&&prog) prog(m.status,m.progress||0) }});
+  await TW.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-./ ',preserve_interword_spaces:'1'});
+  return TW;
+}
+async function ocr(c,prog,psm,rot,inv){
+  const w=await ocrWorker(prog);
+  await w.setParameters({tessedit_pageseg_mode:String(psm||11)});
+  const r=await w.recognize(prep(c,rot||0,inv));
   return r.data.text||'';
+}
+function ocrVariants(n){ // scambi tipici della lettura ottica
+  const out=new Set([n]); const sw=[[/0/g,'O'],[/O/g,'0'],[/5/g,'S'],[/S/g,'5'],[/8/g,'B'],[/B/g,'8'],[/2/g,'Z'],[/Z/g,'2'],[/1/g,'I'],[/I/g,'1'],[/6/g,'G'],[/G/g,'6']];
+  for(const [r,t] of sw) out.add(n.replace(r,t));
+  // lettere nelle prime 4 posizioni (forma ISO), cifre subito dopo
+  const L={'0':'O','5':'S','8':'B','2':'Z','1':'I','6':'G'}, D={O:'0',S:'5',B:'8',Z:'2',I:'1',G:'6',Q:'0',D:'0'};
+  out.add(n.slice(0,4).replace(/[0-9]/g,c=>L[c]||c)+n.slice(4,10).replace(/[A-Z]/g,c=>D[c]||c)+n.slice(10));
+  return [...out];
+}
+function ocrMatch(raw){
+  const n=normC(raw); if(n.length<6) return null;
+  for(const v of ocrVariants(n)){ const r=findCodes(v); if(r.length && (r.some(e=>e[0]===v)||r.length<=40)) return {q:v,r} }
+  return null;
 }
 function candsFromText(text){
   const out=new Set();
@@ -869,7 +902,7 @@ async function analyze(file){
   let S;
   try{ S=await shrink(file,1600) }catch(e){ status('<span class="err">Non riesco a leggere questa immagine.</span>'); return }
   pout.querySelector('.pthumb').src=S.thumb;
-  const cand=[]; let ai=null, note='';
+  const cand=[]; let ai=null, note='', rawtxt='';
   status('Cerco un codice a barre o QR…');
   for(const b of await barcodes(S.c)) cand.push({c:b,src:'codice a barre'});
   if(SAMPLE){
@@ -878,8 +911,17 @@ async function analyze(file){
     catch(e){ note=e&&e.code==='rate_limited'?'Troppe richieste a Claude: riprova tra poco.':'Claude non ha potuto analizzare la foto'+(e&&e.message?': '+e.message:'')+'.' }
   } else {
     status('Leggo il testo nella foto (la prima volta scarico il lettore, serve internet)…');
-    try{ const tx=await ocr(S.c,(st,pr)=>status(`Leggo il testo nella foto… ${st==='recognizing text'?Math.round(pr*100)+' %':esc(st)}`)); for(const c of candsFromText(tx)) cand.push({c,src:'testo letto'}) }
-    catch(e){ note='Lettura del testo non riuscita'+(e&&e.message?' ('+esc(e.message)+')':'')+'.' }
+    await loadCodes();
+    const prg=(st,pr)=>status(`Leggo il testo nella foto… ${st==='recognizing text'?Math.round(pr*100)+' %':esc(st)}`);
+    const tries=[[11,0,false],[6,0,false],[11,90,false],[11,270,false],[11,0,true]];
+    try{
+      for(const [psm,rot,inv] of tries){
+        const tx=await ocr(S.c,prg,psm,rot,inv); rawtxt+=tx+'\n';
+        let found=false;
+        for(const c of candsFromText(tx)){ const m=ocrMatch(c); if(m){ cand.push({c:m.r.length===1?m.r[0][1]:m.q,src:'testo letto'}); if(normC(c).length>=8) found=true } else cand.push({c,src:'testo letto'}) }
+        if(found) break;
+      }
+    }catch(e){ note='Lettura del testo non riuscita'+(e&&e.message?' ('+esc(e.message)+')':'')+'. Serve internet la prima volta, per scaricare il lettore.' }
   }
   status('Confronto con i codici dei cataloghi…');
   await loadCodes();
@@ -904,8 +946,8 @@ async function analyze(file){
     if(ok){ html+=`<div class="pchips"><button type="button" class="pq" data-q="${esc(q)}">Mostra gli inserti ${esc(q)}…<small>${ok} codici nei cataloghi</small></button></div>`; run=q }
   }
   if(!hits.length && !pre && ai && ai.diametro_mm) html+=`<div class="pl2">Nessun codice leggibile. Ø stimato ≈ ${esc(ai.diametro_mm)} mm (${esc(ai.tipo||'')}): imposta Ø e tipo utensile nei filtri sopra.</div>`;
-  if(!hits.length && !run) html+=`<div class="pl2">Nessun codice dei cataloghi riconosciuto nella foto.${cand.length?' Letto: '+cand.slice(0,6).map(x=>'<code>'+esc(x.c)+'</code>').join(' '):''} Prova con più luce, inquadrando da vicino l'etichetta o la marcatura.</div>`;
-  if(!SAMPLE) html+=`<div class="note">Il riconoscimento della forma (senza codice) usa Claude: è disponibile nella versione su Claude, non nell'app offline.</div>`;
+  if(!hits.length && !run) html+=`<div class="pl2">Nessun codice dei cataloghi riconosciuto nella foto.${cand.length?' Letto: '+cand.slice(0,6).map(x=>'<code>'+esc(x.c)+'</code>').join(' '):''} Prova con più luce, foto dritta e da vicino sulla riga del codice, senza riflessi.</div>${rawtxt.trim()?`<details class="note"><summary>Testo letto dalla foto</summary><pre style="white-space:pre-wrap;font-size:11px;margin:4px 0">${esc(rawtxt.trim().slice(0,800))}</pre></details>`:''}`;
+  if(!SAMPLE) html+=`<div class="note">Il riconoscimento della forma di un inserto senza codice lo fa Claude: aprilo nella <a class="pl" href="https://claude.ai/artifact/LRtMK89t1j9uJjVwszdogw" target="_blank" rel="noopener">versione su Claude ↗</a> (anche dall'app Claude del telefono) e usa lì il pulsante Foto.</div>`;
   if(note) html+=`<div class="why w">! ${esc(note)}</div>`;
   status(hits.length||run?'Fatto.':'Nessuna corrispondenza.');
   pout.querySelector('.pres').innerHTML=html;
