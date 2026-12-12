@@ -277,7 +277,8 @@ const OPS=[
   ['l_sgross','Sgrossatura esterna',['tornitura_sgrossatura']],
   ['l_semifin','Semifinitura esterna',['tornitura_semifinitura']],
   ['l_fin','Finitura esterna',['tornitura_finitura']],
-  ['l_interna','Tornitura interna (barenatura)',['tornitura_interna']],
+  ['l_sgrint','Sgrossatura interna',['tornitura_sgross_int']],
+  ['l_interna','Finitura / semifinitura interna (barenatura)',['tornitura_interna']],
   ['l_gole','Gole',['gole']],
   ['l_troncatura','Troncatura',['troncatura']]]]
 ];
@@ -778,7 +779,7 @@ function init(){
   $('codeclr').onclick=()=>{$('codeq').value='';codeSearch()};
   render();
 }
-(window.DBINLINE?Promise.resolve(window.DBINLINE):fetch('data.json?v=24',{cache:'no-store'}).then(r=>{if(!r.ok) throw new Error(r.status);return r.json()})).then(d=>{DB=d; if(!d.tools.some(t=>t.zs)){ const w=document.createElement('div'); w.className='why w'; w.style.margin='8px 20px'; w.textContent='! Il browser ha caricato una copia vecchia dei dati: ricarica la pagina (Ctrl+F5) per avere il filtro sul numero di taglienti.'; document.body.prepend(w) } init()})
+(window.DBINLINE?Promise.resolve(window.DBINLINE):fetch('data.json?v=25',{cache:'no-store'}).then(r=>{if(!r.ok) throw new Error(r.status);return r.json()})).then(d=>{DB=d; if(!d.tools.some(t=>t.zs)){ const w=document.createElement('div'); w.className='why w'; w.style.margin='8px 20px'; w.textContent='! Il browser ha caricato una copia vecchia dei dati: ricarica la pagina (Ctrl+F5) per avere il filtro sul numero di taglienti.'; document.body.prepend(w) } init()})
  .catch(e=>{$('out').innerHTML='<div class="empty">Non riesco a caricare il database utensili (data.json). Ricarica la pagina.</div>'});
 </script>
 
