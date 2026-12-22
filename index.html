@@ -669,6 +669,17 @@ function insertTool(code,key,loc){
     const d=Math.abs((t.pagloc||t.pag)-p0)+(Object.keys(t.dati||{}).length?0:500); if(d<bd){bd=d;best=t} }
   return best?[best,true]:[null,false];
 }
+// scheda dell'inserto di fresatura: dati e operazioni presi dal corpo della stessa marca
+function insBodyTool(t,code,k,pg){
+  return Object.assign({},t,{tipo:'Inserto fresatura',famiglia:`${((String(code).match(/^R\d{3}-\d{2}/)||[])[0])||(k.slice(0,4)+' '+k.slice(4,6))}… (${t.brand})`,desc:`Inserti per ${t.tipo.toLowerCase()} ${t.famiglia}. Operazioni e dati di taglio presi dal corpo fresa della stessa marca.`,
+    ins:null,arts:null,dmin:null,dmax:null,xd:null,pag:pg,pagloc:null,nota:null,varianti:null});
+}
+// codice inserto cercato -> scheda (famiglia inserto o corpo della stessa marca)
+function insSchedaTool(code,locs){
+  const ks=insKeys(code); if(!ks.length) return null; const b=String(code).split(' ')[0];
+  for(const l of locs) for(const k of ks){ const [t,body]=insertTool(b,k,l); if(t) return body? insBodyTool(t,b,k,bestPage(b,l)) : t }
+  return null;
+}
 function insertCards(pats,pref,bodyOps){
   const all=[];
   for(const e of CKEYS){ const k=e[0]; if(k.length<=8) continue; const c0=k.charCodeAt(0); if(c0<65||c0>90) continue;
@@ -685,8 +696,7 @@ function insertCards(pats,pref,bodyOps){
     let t=g.t;
     if(g.body){ // scheda dell'inserto di fresatura, con dati e operazioni presi dal corpo della stessa marca
       const pg=Math.min(...g.L.map(x=>x[1].pages[0]));
-      t=Object.assign({},t,{tipo:'Inserto fresatura',famiglia:`${((g.L[0][0].match(/^R\d{3}-\d{2}/)||[])[0])||(g.k.slice(0,4)+' '+g.k.slice(4,6))}… (${t.brand})`,desc:`Inserti per ${t.tipo.toLowerCase()} ${t.famiglia}. Operazioni e dati di taglio presi dal corpo fresa della stessa marca.`,
-        ins:null,arts:null,dmin:null,dmax:null,xd:null,pag:pg,pagloc:null,nota:null,varianti:null});
+      t=insBodyTool(t,g.L[0][0],g.k,pg);
     }
     return {t,g,cd:cutData(t,t.ops,mat,null)};
   }).sort((a,b)=>{const q=x=>x.t.iso.includes(mat.iso)?((x.t.isoq||{})[mat.iso]===1?2:1):0; return ((b.t.brand===P)-(a.t.brand===P))||((q(b)>0)-(q(a)>0))||((!!b.cd)-(!!a.cd))||(q(b)-q(a))||((b.t.famiglia.includes('senza rompitruciolo'))?-1:0)||a.t.brand.localeCompare(b.t.brand)});
@@ -734,6 +744,7 @@ function codeSearch(){
     const gp=grade? (CKEYS.find(e=>e[0]===normC(grade)) || (/^[A-Z]+\d{3,4}$/i.test(grade)? CKEYS.find(e=>e[0]===normC(grade).replace(/^[A-Z]+/,'')) : null)) : null;
     const gset=new Set(); if(gp) for(const x of cpages(gp[2])) for(const p of x.pages) gset.add(x.file+'#'+p);
     const mat=DB.materials.find(m=>m.id===$('mat').value)||DB.materials[0];
+    const XT=[]; const fid=t=>DB.tools.includes(t)?DB.tools.indexOf(t):'x'+(XT.push(t)-1);
     const rows=res.slice(0,25).map((e,i)=>{
       const locs=cpages(e[2]).filter(l=>brandOn(l.brand)); const am=ARTMAP.get(e[0]);
       let fam=am?am[0]:null; if(!fam && !insKey(e[1])) for(const l of locs){ for(const p of l.pages){ fam=famFor(l.file,p,e[1]); if(fam) break } if(fam) break }
@@ -742,15 +753,16 @@ function codeSearch(){
         if(mt) for(const l of locs){ const cand=DB.tools.filter(t=>t.brand===l.brand&&t.cl==='ins_torn'&&new RegExp('-'+mt[3]+'(\\s|$)').test(t.famiglia));
           const f=cand.find(t=>new RegExp('(^|[ /])'+mt[1]+mt[2]).test(t.famiglia))||cand[0]; if(f&&!fams2.includes(f)) fams2.push(f) }
         fam=fams2[0]||null }
+      let xi=false; if(!fam){ fam=insSchedaTool(e[1],locs); xi=!!fam }
       const links=locs.map(l=>`<span class="bchip">${l.brand}</span> ${l.file} · `+(l.brand==='SANDVIK'?`<a class="pl" href="${sdvURL(e[1])}" target="_blank" rel="noopener">dati di taglio sul sito Sandvik ↗</a> · `:'')+l.pages.map(p=>`<a class="pl" href="${plink(l.file,p)}" target="_blank" rel="noopener">pag. ${p} ↗</a>${gset.has(l.file+'#'+p)?' <b title="La qualità compare nella stessa pagina">✓ '+grade.toUpperCase()+'</b>':''}`).join(' · ')).join('<br>');
       const dims=am?`Ø ${fmt(am[1][0],2)}${am[1][1]!=null?' · APMX '+fmt(am[1][1],1):''}${am[1][2]!=null?' · LU scarico '+fmt(am[1][2],1):''}${am[1][3]!=null?' · RE '+fmt(am[1][3],2):''}${am[1][4]!=null?' · CHW '+fmt(am[1][4],2):''}${am[1][7]!=null?' · L tot '+fmt(am[1][7],0):''}`:'';
-      return `<tr><td class="c">${locs.length&&locs[0].pages.length?`<a class="pl" href="${plink(locs[0].file,bestPage(e[1],locs[0]))}" target="_blank" rel="noopener" title="Apri la pagina del PDF">${e[1]}</a>`:e[1]}</td><td>${links}${dims?'<br>'+dims:''}</td><td>${fams2.length>1?fams2.map(f=>`<span class="bchip">${f.brand}</span> ${f.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(f)}" data-art="" data-code="${e[1]}">scheda</button>`).join('<br>'):fam?`${am?'':'<span class="note">probabile: </span>'}${fam.famiglia} <button class="cp" data-fam="${DB.tools.indexOf(fam)}" data-art="${am?e[0]:''}" data-code="${e[1]}">scheda</button>`:'<span class="note">–</span>'}</td></tr>`;
+      return `<tr><td class="c">${locs.length&&locs[0].pages.length?`<a class="pl" href="${plink(locs[0].file,bestPage(e[1],locs[0]))}" target="_blank" rel="noopener" title="Apri la pagina del PDF">${e[1]}</a>`:e[1]}</td><td>${links}${dims?'<br>'+dims:''}</td><td>${fams2.length>1?fams2.map(f=>`<span class="bchip">${f.brand}</span> ${f.famiglia} <button class="cp" data-fam="${fid(f)}" data-art="" data-code="${e[1]}">scheda</button>`).join('<br>'):fam?`${am||xi?'':'<span class="note">probabile: </span>'}${fam.famiglia} <button class="cp" data-fam="${fid(fam)}" data-art="${am?e[0]:''}" data-code="${e[1]}">scheda</button>`:'<span class="note">–</span>'}</td></tr>`;
     }).join('');
     let gnote='';
     if(grade){ gnote = gp ? (gset.size&&res.some(e=>cpages(e[2]).some(l=>l.pages.some(p=>gset.has(l.file+'#'+p))))?`<div class="note">Qualità <b>${grade.toUpperCase()}</b>: compare nella stessa pagina del codice (✓). Controlla sul PDF che sia segnata come disponibile per quella geometria.</div>`:`<div class="why w">! Qualità ${grade.toUpperCase()} non trovata nella stessa pagina del codice: verifica la disponibilità sul catalogo.</div>`) : `<div class="why w">! Qualità “${grade}” non trovata nell\x27indice dei cataloghi: verifica la disponibilità sul PDF.</div>` }
     box.innerHTML=`<div class="cres"><div class="note">Ricerca per codice attiva: operazione, tipo utensile, Ø, lunghezza e punta impostati sopra non vengono considerati. Valgono le <b>marche</b> selezionate e il <b>materiale</b> (per i dati di taglio). Premi <b>Pulisci</b> per tornare alla selezione.</div><div><b>${exact?'Articolo trovato':(res.length>25?'Primi 25 di '+res.length:res.length)+' codici che iniziano o contengono'}</b> “${code}”${grade?' + qualità '+grade.toUpperCase():''}</div>${fuzzy?`<div class="why w">! Hai scritto “${typed}”: nessun codice identico. Mostro “${code}”, che differisce solo per lettera O / zero o lettera I / uno.</div>`:''}${gnote}<table><thead><tr><th>Codice</th><th>Catalogo e pagina</th><th>Famiglia</th></tr></thead><tbody>${rows}</tbody></table>${compatHTML(res[0][1])}<div id="famcard"></div></div>`;
     box.querySelectorAll('button[data-fam]').forEach(b=>b.onclick=()=>{
-      const t=DB.tools[+b.dataset.fam]; const a=b.dataset.art?ARTMAP.get(b.dataset.art):null;
+      const t=b.dataset.fam[0]==='x'?XT[+b.dataset.fam.slice(1)]:DB.tools[+b.dataset.fam]; const a=b.dataset.art?ARTMAP.get(b.dataset.art):null;
       const cd=cutData(t,t.ops,mat,a?a[1][0]:null,a?a[1][8]:null);
       let gq='';
       if(grade){ const G=grade.toUpperCase(); const hits=[]; for(const op in (t.dati||{})) for(const g in t.dati[op]){ const x=t.dati[op][g]; if(x&&x.qual===G) hits.push(`${g}${x.cb?' (-'+x.cb+')':''}: vc ${x.vcr?x.vcr[0]+'–'+x.vcr[1]:x.vc} m/min${x.pag?' · pag. '+x.pag:''}`) }
