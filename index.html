@@ -175,6 +175,7 @@ header .sub::before{content:none}
 .basebar{display:none!important}
 a[href^="file:"]{pointer-events:none;color:var(--g4,#777)!important;text-decoration:none!important}
 button.cp[data-l^="file:"]{display:none}
+.gbar .gf{display:flex;flex-direction:column;gap:2px}.gbar .gf label{font-size:11px;margin:0}.gbar input{min-width:90px!important;max-width:130px;flex:none!important}#gout:empty{display:none}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
@@ -238,6 +239,16 @@ button.cp[data-l^="file:"]{display:none}
   <button id="codeclr" class="cp" type="button">Pulisci</button>
 </section>
 <div id="codeout"></div>
+<section class="codebar gbar" id="gbar" aria-label="Ricerca per gola">
+  <label for="gtipo">Cerca per gola</label>
+  <select id="gtipo" style="width:auto;min-width:150px"><option value="ext">Esterna (radiale)</option><option value="int">Interna (radiale)</option><option value="face">Frontale (assiale)</option></select>
+  <span class="gf"><label for="gw">Larghezza mm</label><input id="gw" type="number" min="0" step="0.05" placeholder="es. 2.8"></span>
+  <span class="gf"><label for="gt">Profondità mm</label><input id="gt" type="number" min="0" step="0.1" placeholder="es. 1.5"></span>
+  <span class="gf"><label for="gd" id="gdl">Ø mm</label><input id="gd" type="number" min="0" step="0.1"></span>
+  <span class="gf"><label for="gr">Raggio fondo mm</label><input id="gr" type="number" min="0" step="0.05" placeholder="opz."></span>
+  <button id="gclr" class="cp" type="button">Pulisci</button>
+</section>
+<div id="gout" style="margin:8px 20px 0"></div>
 <div class="matinfo" id="matinfo"></div>
 <main id="out"><div class="empty">Caricamento del database utensili…</div></main>
 
@@ -809,6 +820,82 @@ function init(){
  .catch(e=>{$('out').innerHTML='<div class="empty">Non riesco a caricare il database utensili (data.json). Ricarica la pagina.</div>'});
 </script>
 
+<script>
+/* ===== Ricerca utensili per gole: tipo, larghezza, profondità, diametro, raggio di fondo ===== */
+let GDATA=null, gP=null;
+function gLoad(){ if(gP) return gP; gP=(window.GROOVESINLINE?Promise.resolve(window.GROOVESINLINE):fetch('grooves.json?v=1',{cache:'no-store'}).then(r=>r.json())).then(d=>{
+  const C=d.cols; GDATA={files:d.files,brands:d.brands,rows:d.rows.map(r=>{const o={}; C.forEach((k,i)=>o[k]=r[i]); o.brand=d.brands[o.b]||o.b; o.file=d.files[o.f]; return o})} }); return gP }
+const gnum=id=>{const v=parseFloat(String($(id).value).replace(',','.')); return isNaN(v)?null:v};
+function gTipo(){ const t=$('gtipo').value; $('gd').placeholder=t==='face'?'Ø parete interna':(t==='int'?'Ø foro':'Ø pezzo (opz.)'); $('gdl').textContent=t==='face'?'Ø parete interna mm':(t==='int'?'Ø foro mm':'Ø pezzo mm'); }
+function gMode(on){ $('out').style.display=on?'none':''; $('matinfo').style.display=on?'none':''; }
+function gEval(x,q){
+  // ritorna null se non adatto, altrimenti {s:penalità, ok:[], w:[]}
+  const ok=[], w=[]; let s=0; const {tipo,W,T,D,R}=q;
+  if(x.app!==tipo){ if(!( !x.hold && x.app==='ext' && !x.dmin && !x.daxin && !x.daxn)) return null; w.push('inserto generico: montalo su un portautensili '+(tipo==='face'?'per gole frontali':tipo==='int'?'interno':'esterno')+' dello stesso sistema'); s+=3 }
+  // larghezza
+  if(x.cw!=null){ if(x.cw>W+0.02) return null; if(x.cw<W*0.55 && x.cw<W-1) return null;
+    if(Math.abs(x.cw-W)<=0.02) ok.push('larghezza esatta'); else { w.push(`affondare con ${fmt(x.cw,2)} e allargare di ${fmt(W-x.cw,2)} mm`); s+=(W-x.cw)*3 } }
+  else if(x.cwr){ if(W<x.cwr[0]-0.02) return null; if(W>x.cwr[1]+0.02){ s+=1; w.push(`inserti da ${fmt(x.cwr[0],2)} a ${fmt(x.cwr[1],2)} mm: allargare la gola`) } else ok.push(`inserti da ${fmt(x.cwr[0],2)}–${fmt(x.cwr[1],2)} mm`) }
+  else if(!x.hold){ return null } else { w.push('larghezza inserto: vedi catalogo'); s+=1 }
+  // raggio
+  if(R!=null){ if(x.re!=null){ if(x.re>R+0.01) return null; if(Math.abs(x.re-R)<=0.01) ok.push('raggio esatto'); else { w.push(`raggi R${fmt(R,2)} in interpolazione (spigolo R${fmt(x.re,2)})`); s+=(R-x.re)*2 } }
+    else if(!x.hold){ w.push('raggio non indicato nella tabella'); s+=1.5 } }
+  // profondità
+  if(x.cdx!=null){ if(x.cdx<T-0.01) return null; ok.push(`profondità fino a ${fmt(x.cdx,1)} mm`); s+=Math.min(x.cdx/T,20)*0.05 }
+  else { w.push('profondità massima non letta: verifica'); s+=2 }
+  // diametri
+  if(tipo==='int'){ if(x.dmin!=null){ if(D!=null && x.dmin>D+0.01) return null; ok.push(`foro min Ø${fmt(x.dmin,1)}`); if(D!=null) s+=Math.max(0,D-x.dmin)/Math.max(D,1)*2 } else { w.push('Ø foro minimo non letto: verifica'); s+=3 } }
+  if(tipo==='face'){ const lo=Math.max(x.daxin||0,x.daxn||0)||null; const Do=D!=null?D+2*W:null;
+    if(lo!=null){ if(D!=null && lo>D+0.01) return null; ok.push(`Ø min ${fmt(lo,1)}`) } else { w.push('Ø minimo non letto: verifica'); s+=4 }
+    if(x.daxx!=null){ if(Do!=null && x.daxx<Do-0.01) return null; ok.push(`Ø max ${fmt(x.daxx,1)}`); if(Do!=null) s+=Math.max(0,x.daxx-Do)/Math.max(Do,1)*0.6 }
+    else if(lo!=null){ w.push('Ø max non indicato: verifica la curvatura'+(Do!=null?` fino a Ø${fmt(Do,1)}`:'')); s+=1 }
+    if(lo!=null && D!=null) s+=Math.max(0,D-lo)/Math.max(D,1)*1.5 }
+  return {s,ok,w};
+}
+function gRow(x,e){
+  const dims=[x.cw!=null?`CW ${fmt(x.cw,2)}`:x.cwr?`CW ${fmt(x.cwr[0],2)}–${fmt(x.cwr[1],2)}`:'', x.re!=null?`RE ${fmt(x.re,2)}`:'', x.cdx!=null?`CDX ${fmt(x.cdx,1)}`:'', x.dmin!=null?`Ø foro min ${fmt(x.dmin,1)}`:'', (x.daxin||x.daxn)?`Ø min ${fmt(Math.max(x.daxin||0,x.daxn||0),1)}`:'', x.daxx!=null?`Ø max ${fmt(x.daxx,1)}`:''].filter(Boolean).join(' · ');
+  return `<tr><td class="c"><a class="pl" href="#" data-gq="${x.c}" title="Cerca il codice">${x.c}</a>${x.sys?`<br><span class="note">${String(x.sys).replace(/^\d+\s*/,'')}</span>`:''}</td><td>${dims}</td><td>${e.ok.length?`<span class="why">✓ ${e.ok.join(' · ')}</span>`:''}${e.w.length?`<div class="why w">! ${e.w.join(' · ')}</div>`:''}</td><td><a class="pl" href="${plink(x.file,x.p)}" target="_blank" rel="noopener">pag. ${x.p} ↗</a></td></tr>`;
+}
+function gTable(list,title,sub){
+  if(!list.length) return '';
+  const by=new Map(); for(const it of list){ if(!by.has(it.x.brand)) by.set(it.x.brand,[]); by.get(it.x.brand).push(it) }
+  const order=[...by.keys()].sort((a,b)=>by.get(a)[0].e.s-by.get(b)[0].e.s);
+  return `<div style="margin-top:8px"><b>${title}</b> <span class="note">${sub}</span></div>`+order.map(b=>{const L=by.get(b); const id='gx'+(VSEQ++);
+    const head=`<table class="arts" style="margin-top:4px"><thead><tr><th>Codice</th><th>Misure</th><th>Adatto perché / da fare</th><th>Catalogo</th></tr></thead>`;
+    return `<div style="margin-top:6px"><span class="bchip">${b}</span> <span class="note">${L.length} codici</span><div class="artwrap">${head}<tbody>${L.slice(0,6).map(it=>gRow(it.x,it.e)).join('')}</tbody><tbody id="${id}" hidden>${L.slice(6,60).map(it=>gRow(it.x,it.e)).join('')}</tbody></table></div>${L.length>6?`<button class="more vmore" type="button" data-x="${id}" data-n="${Math.min(L.length,60)-6}">Vedi altri +${Math.min(L.length,60)-6} voci…</button>`:''}</div>`}).join('');
+}
+function gSearch(){
+  const tipo=$('gtipo').value, W=gnum('gw'), T=gnum('gt'), D=gnum('gd'), R=gnum('gr'); const box=$('gout');
+  if(W==null||T==null){ box.innerHTML=''; gMode(false); if(W!=null||T!=null||D!=null) box.innerHTML='<div class="cres note">Inserisci almeno larghezza e profondità della gola.</div>'; return }
+  if(tipo!=='ext' && D==null){ box.innerHTML=`<div class="cres note">Per una gola ${tipo==='face'?'frontale serve il Ø della parete interna':'interna serve il Ø del foro'}.</div>`; return }
+  gMode(true); box.innerHTML='<div class="cres note">Cerco nei cataloghi…</div>';
+  gLoad().then(()=>{
+    const q={tipo,W,T,D,R}; const tools=[], holds=[], ins=[];
+    for(const x of GDATA.rows){ if(!brandOn(x.brand)) continue; const e=gEval(x,q); if(!e) continue;
+      const it={x,e}; if(x.hold) holds.push(it); else if(x.app===tipo && (x.dmin!=null||x.daxin!=null||x.daxn!=null)) tools.push(it); else ins.push(it) }
+    for(const L of [tools,holds,ins]) L.sort((a,b)=>a.e.s-b.e.s||a.x.c.localeCompare(b.x.c));
+    const Do=tipo==='face'&&D!=null?D+2*W:null;
+    const desc=`Gola ${tipo==='face'?'frontale':tipo==='int'?'interna':'esterna'} larga ${fmt(W,2)} mm, profonda ${fmt(T,2)} mm${tipo==='face'?`, da Ø${fmt(D,2)} a Ø${fmt(Do,2)}`:D!=null?`, Ø ${fmt(D,2)}`:''}${R!=null?`, raggi di fondo R${fmt(R,2)}`:''}`;
+    const none=!tools.length&&!holds.length&&!ins.length;
+    box.innerHTML=`<div class="cres"><div><b>${desc}</b></div><div class="note">Ricerca per gola attiva: valgono solo le <b>marche</b> selezionate. In cima ci sono i codici più vicini alle misure: stessa larghezza e stesso raggio, diametri più stretti attorno alla gola. Larghezze e raggi più piccoli si possono usare affondando e poi allargando o interpolando. Verifica sempre sulla pagina del catalogo e abbina inserto e portautensili dello stesso sistema.</div>
+      ${none?'<div class="empty">Nessun codice nei cataloghi letti soddisfa queste misure.</div>':''}
+      ${gTable(tools,tipo==='face'?'Testine e utensili integrali per gole frontali':tipo==='int'?'Testine, barre e utensili integrali per gole interne':'Utensili completi','(il limite di diametro è sul codice stesso)')}
+      ${gTable(holds,'Portautensili e lame','(diametri e profondità del portautensili)')}
+      ${gTable(ins,'Inserti','(da montare su un portautensili adatto dello stesso sistema)')}
+      <div class="note">Dati letti dalle tabelle dei cataloghi Sandvik, Tungaloy, Seco, Walter, Ceratizit e ZCC della cartella: CW larghezza, RE raggio, CDX profondità massima, Ø min / max campo di diametri per le gole frontali, Ø foro min per le interne.</div></div>`;
+    box.querySelectorAll('a[data-gq]').forEach(a=>a.onclick=ev=>{ev.preventDefault(); $('codeq').value=a.dataset.gq; codeSearch(); window.scrollTo({top:0,behavior:'smooth'})});
+  }).catch(()=>{ box.innerHTML='<div class="cres"><div class="empty">Non riesco a caricare i dati delle gole (grooves.json).</div></div>' });
+}
+(function(){
+  let tm=null; const go=()=>{clearTimeout(tm); tm=setTimeout(gSearch,250)};
+  ['gw','gt','gd','gr'].forEach(id=>$(id).addEventListener('input',go));
+  $('gtipo').addEventListener('change',()=>{gTipo(); go()});
+  $('gclr').onclick=()=>{['gw','gt','gd','gr'].forEach(id=>$(id).value=''); $('gout').innerHTML=''; gMode(false)};
+  document.addEventListener('change',ev=>{ if((ev.target.id||'').startsWith('b_') && $('gout').innerHTML) gSearch() });
+  $('op').addEventListener('change',()=>{ if($('op').value==='l_gole'){ $('gbar').scrollIntoView({behavior:'smooth',block:'center'}); $('gw').focus() } });
+  gTipo();
+})();
+</script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </body>
 </html>
