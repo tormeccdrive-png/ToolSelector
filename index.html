@@ -529,6 +529,8 @@ function loadCodes(){
     for(const t of DB.tools) for(const a of (t.arts||[])){ const ps=String(a[5]).split(' / '); const k=normC(ps[0]); ARTMAP.set(k,[t,a]); if(ps[0].includes(' · ')) for(const q of ps[0].split(' · ')) ARTMAP.set(normC(q),[t,a]);
       if(ps.length>1){ const g0=(ps[0].match(/[-\s]([A-Z0-9]+)$/)||[])[1]; if(g0) for(const g of ps.slice(1)) ARTMAP.set(normC(ps[0].slice(0,ps[0].length-g0.length)+g),[t,a]) }
       if(!have.has(k)){ let fi=CODES.files.findIndex(f=>f[0]===t.file); if(fi<0){fi=CODES.files.length; CODES.files.push([t.file,t.brand])} CKEYS.push([k,a[5],fi+':'+a[6]]); have.add(k) } }
+    // codici scritti destro/sinistro insieme (es. STCR/L2020-27): cercabili anche come STCR2020-27 e STCL2020-27
+    for(const e of CKEYS.slice()){ if(!/[RL]\/[RL]/.test(e[1])) continue; for(const h of ['R','L']){ const v=e[1].replace(/([RL])\/([RL])/,h); const k=normC(v); if(!have.has(k)){ CKEYS.push([k,v,e[2]]); have.add(k) } } }
     CKEYS.sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0);
   });
   return codesP;
