@@ -668,6 +668,26 @@ document.addEventListener('click',ev=>{
   if(q){ ev.preventDefault(); $('codeq').value=q.dataset.q; codeSearch(); window.scrollTo({top:0,behavior:'smooth'}) }
 });
 
+// portainserti citati dal catalogo nelle pagine dove compare la sigla dell'inserto (es. TCF18L -> STCFVR1616X18)
+let PCNT=null, PMAX=null;
+function refHolders(code){
+  if(!PCNT){ PCNT=new Map(); PMAX=new Map(); for(const e of CKEYS) for(const x of e[2].split(';')){ const [f,ps]=x.split(':'); for(const pp of ps.split(',')) if(+pp>(PMAX.get(f)||0)) PMAX.set(f,+pp) }
+    for(const e of CKEYS) for(const x of e[2].split(';')){ const [f,ps]=x.split(':'); for(const pp of ps.split(',')){ const k=f+':'+pp; PCNT.set(k,(PCNT.get(k)||0)+1) } } }
+  const full=normC(code); const own=new Set(); const hit=CKEYS.find(e=>e[0]===full); if(hit) for(const x of hit[2].split(';')){ const [f,ps]=x.split(':'); for(const pp of ps.split(',')) own.add(f+':'+pp) }
+  let pre=null;
+  if(hit && full.length<=8 && /\d/.test(full)){ pre=hit; own.clear() }
+  if(!pre) for(let n=full.length-1;n>=4;n--){ const k=full.slice(0,n); if(!/\d/.test(k)) break; const e=CKEYS.find(x=>x[0]===k); if(e){ pre=e; break } }
+  if(!pre) return '';
+  const pages=new Set(); for(const x of pre[2].split(';')){ const [f,ps]=x.split(':'); for(const pp of ps.split(',')){ const k=f+':'+pp; if(!own.has(k) && (PCNT.get(k)||0)<=150 && +pp<=0.96*(PMAX.get(f)||1e9)) pages.add(k) } }
+  if(!pages.size) return '';
+  const p3=pre[0].slice(0,3); const found=new Map();
+  for(const e of CKEYS){ if(e[0].length<6 || e[0].startsWith(p3) || e[0]===full || !/^[A-Z]/.test(e[1]) || /[a-z]/.test(e[1]) || (e[1].match(/[A-Z]/g)||[]).length<2 || /^[A-Z]{3,4}\d{2}[A-Z]?(\/[A-Z])?$/.test(e[1]) || insKey(e[1]) || /^[A-Z]{2,3}\d{3,4}[A-Z]?$/.test(e[1]) || /^ISO/.test(e[1])) continue;
+    for(const x of e[2].split(';')){ const [f,ps]=x.split(':'); for(const pp of ps.split(',')){ const k=f+':'+pp; if(pages.has(k)){ if(!found.has(e[1])) found.set(e[1],{n:0,f:+f,p:+pp}); found.get(e[1]).n++ } } } }
+  if(!found.size) return '';
+  const L=[...found.entries()].filter(([c,v])=>brandOn(CODES.files[v.f][1])).sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0])).slice(0,40);
+  if(!L.length) return '';
+  return `<div style="margin-top:6px"><b>Portainserti e codici citati dal catalogo insieme a ${pre[1]}</b> <span class="note">(pagine dove il catalogo indica la sigla dell'inserto; clicca un codice per aprirlo)</span></div><div class="note">${L.map(([c,v])=>`<a class="pl" href="#" data-q="${c}">${c}</a> <a class="note" href="${plink(CODES.files[v.f][0],v.p)}" target="_blank" rel="noopener">p.${v.p}↗</a>`).join(' · ')}</div>`;
+}
 function opLabels(t){
   const out=[]; const tk=new Set(t.ops||[]);
   for(const [,items] of OPS) for(const [k,lab,keys] of items){ if(keys[0] && tk.has(keys[0]) && !out.includes(lab)) out.push(lab) }
@@ -773,7 +793,7 @@ function codeSearch(){
     }).join('');
     let gnote='';
     if(grade){ gnote = gp ? (gset.size&&res.some(e=>cpages(e[2]).some(l=>l.pages.some(p=>gset.has(l.file+'#'+p))))?`<div class="note">Qualità <b>${grade.toUpperCase()}</b>: compare nella stessa pagina del codice (✓). Controlla sul PDF che sia segnata come disponibile per quella geometria.</div>`:`<div class="why w">! Qualità ${grade.toUpperCase()} non trovata nella stessa pagina del codice: verifica la disponibilità sul catalogo.</div>`) : `<div class="why w">! Qualità “${grade}” non trovata nell\x27indice dei cataloghi: verifica la disponibilità sul PDF.</div>` }
-    box.innerHTML=`<div class="cres"><div class="note">Ricerca per codice attiva: operazione, tipo utensile, Ø, lunghezza e punta impostati sopra non vengono considerati. Valgono le <b>marche</b> selezionate e il <b>materiale</b> (per i dati di taglio). Premi <b>Pulisci</b> per tornare alla selezione.</div><div><b>${exact?'Articolo trovato':(res.length>25?'Primi 25 di '+res.length:res.length)+' codici che iniziano o contengono'}</b> “${code}”${grade?' + qualità '+grade.toUpperCase():''}</div>${fuzzy?`<div class="why w">! Hai scritto “${typed}”: nessun codice identico. Mostro “${code}”, che differisce solo per lettera O / zero o lettera I / uno.</div>`:''}${gnote}<table><thead><tr><th>Codice</th><th>Catalogo e pagina</th><th>Famiglia</th></tr></thead><tbody>${rows}</tbody></table>${compatHTML(res[0][1])}<div id="famcard"></div></div>`;
+    box.innerHTML=`<div class="cres"><div class="note">Ricerca per codice attiva: operazione, tipo utensile, Ø, lunghezza e punta impostati sopra non vengono considerati. Valgono le <b>marche</b> selezionate e il <b>materiale</b> (per i dati di taglio). Premi <b>Pulisci</b> per tornare alla selezione.</div><div><b>${exact?'Articolo trovato':(res.length>25?'Primi 25 di '+res.length:res.length)+' codici che iniziano o contengono'}</b> “${code}”${grade?' + qualità '+grade.toUpperCase():''}</div>${fuzzy?`<div class="why w">! Hai scritto “${typed}”: nessun codice identico. Mostro “${code}”, che differisce solo per lettera O / zero o lettera I / uno.</div>`:''}${gnote}<table><thead><tr><th>Codice</th><th>Catalogo e pagina</th><th>Famiglia</th></tr></thead><tbody>${rows}</tbody></table>${compatHTML(res[0][1])}${refHolders(res[0][1])}<div id="famcard"></div></div>`;
     box.querySelectorAll('button[data-fam]').forEach(b=>b.onclick=()=>{
       const t=b.dataset.fam[0]==='x'?XT[+b.dataset.fam.slice(1)]:DB.tools[+b.dataset.fam]; const a=b.dataset.art?ARTMAP.get(b.dataset.art):null;
       const cd=cutData(t,t.ops,mat,a?a[1][0]:null,a?a[1][8]:null);
